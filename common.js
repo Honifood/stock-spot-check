@@ -134,14 +134,14 @@
     if (v === null || v === undefined) return null;
     var s = String(v).replace(/[\u00A3\s]/g, "").replace(/[\u2212\u2013\u2014]/g, "-");
     if (s === "") return null;
-    var m = s.match(/^(-?(?:[0-9]|\.[0-9])[0-9,.]*)([A-Za-z%]*)$/);   // number with optional unit (12kg); anything else is invalid
+    var m = s.match(/^(-?(?:[0-9]|\.[0-9])[0-9,.]*)((?:kgs?|g|each|ea)?)$/i);   // number with optional unit (12kg); anything else is invalid
     if (!m) return null;
     var n = m[1];
     if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(n)) n = n.replace(/,/g, "");  // UK thousands: 4,200
     else n = n.replace(/,/g, ".");                                            // decimal comma: 4,5
     if (!/^-?(\d+(\.\d+)?|\.\d+)$/.test(n)) return null;
     var x = parseFloat(n);
-    return isNaN(x) ? null : x;
+    return isNaN(x) || Math.abs(x) > 1e9 ? null : x;
   }
   function fmtNum(n) {
     if (n === null || n === undefined || isNaN(n)) return "";
@@ -163,5 +163,5 @@
   }
 
   var UNITS = ['g', 'kg', 'each'];
-  window.SC = { photoBlob: photoBlob, UNITS: UNITS, BUILD: "1.8.2", loadConfig: loadConfig, loadConfigStrict: loadConfigStrict, validCfg: validCfg, normCfg: normCfg, store: store, uid: uid, num: num, fmtNum: fmtNum, variance: variance, fmtVar: fmtVar, sha256: sha256 };
+  window.SC = { photoBlob: photoBlob, UNITS: UNITS, BUILD: "1.0.0", loadConfig: loadConfig, loadConfigStrict: loadConfigStrict, validCfg: validCfg, normCfg: normCfg, store: store, uid: uid, num: num, fmtNum: fmtNum, variance: variance, fmtVar: fmtVar, sha256: sha256 };
 })();

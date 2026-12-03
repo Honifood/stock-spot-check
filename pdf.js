@@ -47,9 +47,10 @@
     // extra lines the manager added but never filled in are not printed
     var mand = cfg.mandatoryLines || 3;
     sc = Object.assign({}, sc, { categories: sc.categories.map(function (c) {
-      return Object.assign({}, c, { lines: c.lines.filter(function (l, i) { return i < mand || String(l.name).trim() || String(l.system).trim() || String(l.counted).trim(); }) });
+      return Object.assign({}, c, { lines: c.lines.filter(function (l, i) { return (!c.custom && i < mand) || String(l.name).trim() || String(l.system).trim() || String(l.counted).trim(); }) });
     }) });
     var W = 210, H = 297, M = 12, CW = W - 2 * M, BOT = H - 14, ROW = 7.5, HEAD = 7;
+    if (sc.categories.length > 5) ROW = 5.6;   // 6+ categories (e.g. one added by hand): tighter rows so the sheet still fits one page
     var y = 0, first = true;
 
     function col(c, kind) { if (kind === "fill") doc.setFillColor(c[0], c[1], c[2]); else if (kind === "draw") doc.setDrawColor(c[0], c[1], c[2]); else doc.setTextColor(c[0], c[1], c[2]); }
@@ -242,7 +243,7 @@
     need(25);
     var sw = (CW - 10) / 2, sy = y;
     function validPng(d) { return typeof d === "string" && d.indexOf("data:image/png;base64,") === 0 && d.length > 200; }
-    [["OPS MANAGER SIGNATURE", sc.sigOps, sc.opsManager, M], ["STORE MANAGER SIGNATURE", sc.sigStore, sc.storeManager, M + sw + 10]].forEach(function (s) {
+    [["OPS MANAGER SIGNATURE", sc.sigOps, sc.opsManager, M]].forEach(function (s) {
       if (validPng(s[1])) {
         try {
           var pr = doc.getImageProperties(s[1]), bw = sw * 0.7, bh = 14, k = Math.min(bw / pr.width, bh / pr.height);
@@ -253,6 +254,12 @@
       text(s[0], s[3], sy + 17.5, 7, true, GREY);
       if (s[2]) fitDraw(s[2], s[3], sy + 21.5, sw, 8.5, false, INK, null, 6.5);
     });
+    // Fourth confirmation tick box (drawn with lines: the PDF font has no tick glyph)
+    var fx = M + sw + 10, fy = sy + 3;
+    col(BLUE, "draw"); doc.setLineWidth(0.4); doc.roundedRect(fx, fy, 6, 6, 0.8, 0.8, "S");
+    if (sc.fourthDone) { doc.setLineWidth(0.9); doc.line(fx + 1.3, fy + 3.2, fx + 2.6, fy + 4.6); doc.line(fx + 2.6, fy + 4.6, fx + 4.9, fy + 1.4); }
+    text("Stock count and figures updated in Fourth", fx + 9, fy + 4.4, 8.5, true, BLUE);
+    text(sc.fourthDone ? "Confirmed by the ops manager" : "Not confirmed", fx + 9, fy + 9, 7, false, GREY);
     y = sy + 24;
 
     /* ---------- photos ---------- */

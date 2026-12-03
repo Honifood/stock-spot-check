@@ -11,6 +11,7 @@
 
   function modal(html, onMount) {
     var m = $("#modal"); $("#modal-card").innerHTML = html; m.hidden = false;
+    $("#modal-card").setAttribute("role", "dialog"); $("#modal-card").setAttribute("aria-modal", "true");
     if (onMount) onMount($("#modal-card"));
   }
   function closeModal() { $("#modal").hidden = true; }
@@ -37,8 +38,10 @@
   }
 
   /* ---------------- model ---------------- */
-  function blankLines(names) {
-    var out = [], n = Math.max(cfg.mandatoryLines || 3, names.length);
+  // categories the manager adds by hand have no minimum: they may genuinely hold only 1-2 items
+  function needOf(cat) { return cat && cat.custom ? 0 : (cfg.mandatoryLines || 3); }
+  function blankLines(names, custom) {
+    var out = [], n = custom ? 2 : Math.max(cfg.mandatoryLines || 3, names.length);
     for (var i = 0; i < n; i++) out.push({ id: SC.uid(), name: names[i] || "", unit: "", system: "", counted: "" });
     return out;
   }
@@ -50,7 +53,7 @@
       calc: { opening: "", purchases: "", tin: "", tout: "", credit: "", closing: "" }, gpNotes: "",
       categories: (cfg.categories || []).map(function (c) { return { id: SC.uid(), name: c.name, custom: false, lines: blankLines(c.lines || []), photos: [] }; }),
       wastage: { amount: "", notes: "", photos: [] }, generalPhotos: [],
-      actions: "", storeManager: "", sigOps: null, sigStore: null
+      actions: "", storeManager: "", sigOps: null, fourthDone: false
     };
   }
   function saveBanner(msg) { var b = $("#save-banner"); if (!b) return; if (msg) { b.textContent = msg; b.hidden = false; } else b.hidden = true; }
@@ -113,10 +116,10 @@
       "<h4>2. Stock value, sales and COG</h4><p>The first boxes are for when you <b>already know the figures</b>: <b>Total closing stock value</b>, <b>Vitamojo gross sales</b> and <b>COG %</b> (cost of goods as a percentage of sales). If you do not know the COG, do not guess &mdash; open the <b>COG calculator</b> and fill in the boxes marked <b>*</b> (Opening stock, Purchases, Closing stock). Sales and, if you leave Closing stock empty, the closing stock value are taken from the boxes above. Transfers in/out and Credit notes are optional (leave blank if you have none). The COG % is filled in for you, and if something is missing the calculator tells you exactly what. <b>GP is the other way round</b>: GP % = 100 &minus; COG %, so COG 30% means GP 70%. The calculator shows both.</p>" +
       "<h4>3. Line-by-line check</h4><p>Every category that is open in the shop needs <b>at least 3 lines</b>. For each line: type the item, choose the <b>unit</b>, then enter the <b>Staff input</b> (the number the shop staff entered in the system) and <b>Your count</b> (what you physically counted). The <b>Var.</b> (variance) is worked out for you: your count minus the staff input, red when you count less than the staff entered.</p>" +
       "<p><b>Units:</b> <b>kg</b> or <b>g</b> for weight and <b>each</b> for items counted one by one. 20 kg of rice: type <i>20</i> and choose <i>kg</i>. 3 bottles: type <i>3</i> and choose <i>each</i>. 1.3 kg: type <i>1.3</i> and choose <i>kg</i>, or type <i>1300</i> and choose <i>g</i>. The unit applies to both numbers, so use the same one for the staff input and your count.</p>" +
-      "<p><b>Why 3 lines?</b> One item can be a one-off mistake. Three items give an honest sample of how accurate the stock is in that category, and show whether a problem is isolated or the whole count needs attention. Tap <b>+ Add line</b> to check more, and <b>+ Add category</b> if the shop has something not listed.</p>" +
+      "<p><b>Why 3 lines?</b> One item can be a one-off mistake. Three items give an honest sample of how accurate the stock is in that category, and show whether a problem is isolated or the whole count needs attention. Tap <b>+ Add line</b> to check more, and <b>+ Add category</b> if the shop has something not listed. A category you add yourself has <b>no minimum</b>: it can have just 1 or 2 items.</p>" +
       "<p><b>Does the shop not have a category?</b> Other brands, such as Honi Sushi, might not have every category. In that case tick <b>Not used in this shop</b> on that category and it is skipped. The general approach is still to check <b>every</b> category, so only switch one off when the shop genuinely does not have it.</p>" +
       "<h4>4. Photos, wastage and notes</h4><p>Add photos to any category, to wastage or to <i>Other photos</i> (add a short note to each if useful). Enter the weekly wastage value and notes. Photos are collected at the end of the PDF under the name of their category.</p>" +
-      "<h4>5. Actions and signatures</h4><p>Write the actions agreed and sign with your finger &mdash; you and the store manager.</p>" +
+      "<h4>5. Actions and sign-off</h4><p>Write the actions agreed and sign with your finger (ops manager only). Then tick the box once the stock count and figures have been <b>updated in Fourth</b>.</p>" +
       "<h4>6. Export</h4><p>Tap <b>Export PDF</b>. If anything required is missing, the app tells you what. Then <b>Share / save PDF</b> and send it. When you have the PDF safe, confirm to delete the spot check from the phone.</p>" +
       "</div></details>";
   }
@@ -141,7 +144,9 @@
       $("#btn-checkupd").onclick = checkUpdate;
       var ib = $("#btn-install"); if (ib) ib.onclick = installNow;
       $("#btn-new").onclick = function () {
-        if (list.length >= max) { infoBox("Storage full", "<p>You can keep up to <b>" + max + "</b> spot checks on this phone. Export or delete one first.</p>"); return; }
+        if ($("#btn-new").dataset.busy) return;
+        if (list.length >= max) { infoBox("Spot check limit reached", "<p>You can keep up to <b>" + max + "</b> spot checks on this phone. Export or delete one first.</p>"); return; }
+        $("#btn-new").dataset.busy = "1";
         sc = newCheck(); persist().then(function (ok) { if (ok) openForm(); else { infoBox("Cannot start a spot check", "<p>Nothing can be saved on this phone right now (storage full or blocked). Free up space and try again.</p>"); sc = null; } });
       };
       Array.prototype.forEach.call(document.querySelectorAll("[data-open]"), function (el) {
@@ -178,7 +183,7 @@
   }
   function photoArr(key) { return photoArrOf(sc, key); }
   function lineHtml(ci, li, l) {
-    var need = cfg.mandatoryLines || 3, req = li < need, v = SC.variance(l), at = "data-ci='" + ci + "' data-li='" + li + "' data-req='" + (req ? 1 : 0) + "'";
+    var need = needOf(sc.categories[ci]), req = li < need, v = SC.variance(l), at = "data-ci='" + ci + "' data-li='" + li + "' data-req='" + (req ? 1 : 0) + "'";
     function numField(k, label, val) {
       return "<label class='mini'><span>" + label + "</span><div class='numwrap'><input class='num' type='text' inputmode='decimal' placeholder='0' value='" + esc(val) + "' " + at + " data-k='" + k + "'>" +
         "<button type='button' class='neg' tabindex='-1' data-neg='" + ci + "," + li + "," + k + "' aria-label='Toggle minus'>&plusmn;</button></div></label>";
@@ -187,7 +192,7 @@
       "<div class='row2'>" +
       "<label class='mini'><span>Unit</span><select class='unit' aria-label='Unit' " + at + " data-k='unit'><option value=''>&ndash;</option>" + SC.UNITS.map(function (u) { return "<option value='" + u + "'" + (l.unit === u ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select></label>" +
       numField("system", "Staff input", l.system) + numField("counted", "Your count", l.counted) +
-      "<div class='mini'><span>Var.</span><div class='var " + (v < 0 ? "neg" : v > 0 ? "pos" : "") + "' id='var-" + ci + "-" + li + "'>" + (v === null ? "&ndash;" : SC.fmtVar(v) + (l.unit && l.unit !== "each" ? " " + l.unit : "")) + "</div></div></div>" +
+      "<div class='mini varbox'><span>Var.</span><div class='var " + (v < 0 ? "neg" : v > 0 ? "pos" : "") + "' id='var-" + ci + "-" + li + "'>" + (v === null ? "&ndash;" : SC.fmtVar(v) + (l.unit && l.unit !== "each" ? " " + l.unit : "")) + "</div></div></div>" +
       (req ? "" : "<div style='text-align:right'><button class='x' style='font-size:13px' data-rmline='" + ci + "," + li + "'>Remove line</button></div>") + "</div>";
   }
   function calcInputs() {
@@ -262,11 +267,11 @@
     h += "<div class='sec'><span class='num'>3</span><h3>Actions and sign-off</h3><span class='rule'></span></div>";
     h += "<div class='card'><label class='f'>Actions<textarea data-f='actions' style='min-height:110px'>" + esc(c.actions) + "</textarea></label>" +
       "<div class='tag'>Ops manager signature</div><canvas class='sig' id='sig-ops'></canvas><button class='btn light small' data-clearsig='sigOps' style='margin:6px 0 14px'>Clear</button>" +
-      "<div class='tag'>Store manager signature</div><canvas class='sig' id='sig-store'></canvas><button class='btn light small' data-clearsig='sigStore' style='margin-top:6px'>Clear</button></div>";
+      "<label class='chk' style='display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:15px;line-height:1.35'><input type='checkbox' data-f='fourthDone'" + (c.fourthDone ? " checked" : "") + " style='width:24px;height:24px;flex:none;margin:0'><span><b>The stock count and figures have been updated in Fourth</b></span></label></div>";
 
     h += "<div class='sticky-bar'><span class='saved' id='saved'>Saved &#10003;</span><button class='btn light' id='btn-save' style='flex:1'>Save &amp; close</button><button class='btn pink' id='btn-export' style='flex:1.4'>Export PDF</button></div>";
     var root = $("#screen-form"); root.innerHTML = h;
-    initSig("sig-ops", "sigOps"); initSig("sig-store", "sigStore");
+    initSig("sig-ops", "sigOps");
     window.scrollTo(0, y);
   }
 
@@ -306,7 +311,8 @@
     var root = $("#screen-form");
     root.addEventListener("input", function (e) {
       var t = e.target; t.classList.remove("invalid");
-      if (t.dataset.f) { sc[t.dataset.f] = t.value; if (t.dataset.f === "opsManager") { try { localStorage.setItem("sc_ops", t.value); } catch (er) {} } if (t.dataset.f === "cog") sc.gpManual = true; if (t.dataset.f === "sales" || t.dataset.f === "totalStock") updateCalc(); }
+      if (t.dataset.f === "fourthDone") { sc.fourthDone = !!t.checked; queueSave(); }
+      else if (t.dataset.f) { sc[t.dataset.f] = t.value; if (t.dataset.f === "opsManager") { try { localStorage.setItem("sc_ops", t.value); } catch (er) {} } if (t.dataset.f === "cog") sc.gpManual = true; if (t.dataset.f === "sales" || t.dataset.f === "totalStock") updateCalc(); }
       else if (t.dataset.calc) { sc.calc[t.dataset.calc] = t.value; updateCalc(); }
       else if (t.dataset.w) { sc.wastage[t.dataset.w] = t.value; }
       else if (t.dataset.k) {
@@ -359,13 +365,13 @@
           $("#m-cancel", c).onclick = closeModal;
           $("#m-ok", c).onclick = function () {
             var n = $("#m-cat", c).value.trim(); if (!n) return;
-            sc.categories.push({ id: SC.uid(), name: n, custom: true, lines: blankLines([]), photos: [] }); closeModal(); persist(); renderForm();
+            sc.categories.push({ id: SC.uid(), name: n, custom: true, lines: blankLines([], true), photos: [] }); closeModal(); persist(); renderForm();
           };
         });
       } else if (t.id === "btn-usegp") {
         var r = calcResult(); if (!r) { toast("Fill the calculator first"); return; }
         sc.gpManual = false; updateCalc(); queueSave(); toast("COG % updated");
-      } else if (t.id === "btn-save") { clearTimeout(saveTimer); persist().then(function () { sc = null; renderHome(); }); }
+      } else if (t.id === "btn-save") { clearTimeout(saveTimer); persist().then(function (ok) { if (ok === false) { infoBox("Not saved", "<p>This phone could not save your spot check (storage full or blocked). Stay on this screen, remove photos or export the PDF, then try again.</p>"); return; } sc = null; renderHome(); }); }
       else if (t.id === "btn-export") exportPdf();
     });
   }
@@ -373,7 +379,7 @@
   function openForm() {
     // old drafts: pad lines up to the current "mandatory lines" setting
     var need = cfg.mandatoryLines || 3;
-    sc.categories.forEach(function (cat) { while (cat.lines.length < need) cat.lines.push({ id: SC.uid(), name: "", unit: "", system: "", counted: "" }); });
+    sc.categories.forEach(function (cat) { if (cat.custom) return; while (cat.lines.length < need) cat.lines.push({ id: SC.uid(), name: "", unit: "", system: "", counted: "" }); });
     if (sc.cog === undefined) { var og = SC.num(sc.gp); sc.cog = og === null ? "" : SC.fmtNum(100 - og); }   // old drafts stored GP %
     show("form"); renderForm();   // show first: canvases need a real size to measure
   }
@@ -386,15 +392,18 @@
     if (!sc.date) errs.push({ m: "Enter the date", q: "[data-f=date]" });
     sc.categories.forEach(function (cat, ci) {
       if (cat.na) return;
-      var miss = 0, first = null;
-      for (var i = 0; i < need; i++) {
+      var miss = 0, first = null, cn = needOf(cat), upto = cat.custom ? cat.lines.length : need, used = 0;
+      if (cat.custom) cat.lines.forEach(function (l) { if (String(l.name).trim() || l.unit || String(l.system).trim() || String(l.counted).trim()) used++; });
+      for (var i = 0; i < upto; i++) {
+        if (cat.custom && !(String(cat.lines[i].name).trim() || cat.lines[i].unit || String(cat.lines[i].system).trim() || String(cat.lines[i].counted).trim())) continue;
         var l = cat.lines[i] || { name: "", unit: "", system: "", counted: "" };
         ["name", "unit", "system", "counted"].forEach(function (k) {
           var bad = k === "name" ? !l.name.trim() : k === "unit" ? !l.unit : SC.num(l[k]) === null;
           if (bad) { miss++; var q = "[data-ci='" + ci + "'][data-li='" + i + "'][data-k='" + k + "']"; var el = $(q); if (el) el.classList.add("invalid"); if (!first) first = q; }
         });
       }
-      if (miss) errs.push({ m: cat.name + ": " + need + " lines need item, unit, staff input and your count", q: first });
+      if (miss) errs.push({ m: cat.name + (cat.custom ? ": each line you start needs" : ": " + need + " lines need") + " item, unit, staff input and your count", q: first });
+      else if (cat.custom && !used) errs.push({ m: cat.name + ": add at least 1 line, or remove the category", q: "[data-ci='" + ci + "'][data-li='0'][data-k='name']" });
     });
     return errs;
   }
@@ -403,10 +412,11 @@
     if (!String(sc.totalStock).trim()) w.push("Total closing stock value is empty");
     if (!String(sc.sales).trim()) w.push("Vitamojo gross sales is empty");
     if (!String(sc.cog).trim()) w.push("COG % is empty");
+    else { var cv = SC.num(sc.cog); if (cv === null) w.push("COG % is not a number"); else if (cv < 0 || cv > 100) w.push("COG % should be between 0 and 100"); }
     var nounit = 0; sc.categories.forEach(function (c) { if (!c.na) c.lines.forEach(function (l) { if (!l.unit && (String(l.system).trim() || String(l.counted).trim())) nounit++; }); });
     if (nounit) w.push(nounit + " line(s) have quantities but no unit");
     if (!sc.sigOps) w.push("Ops manager signature is missing");
-    if (!sc.sigStore) w.push("Store manager signature is missing");
+    if (!sc.fourthDone) w.push("Not ticked: figures updated in Fourth");
     var texts = [sc.store, sc.opsManager, sc.storeManager, sc.period, sc.gpNotes, sc.actions, sc.wastage.notes, sc.wastage.amount];
     sc.categories.forEach(function (c) { texts.push(c.name); c.lines.forEach(function (l) { texts.push(l.name, l.system, l.counted); }); c.photos.forEach(function (p) { texts.push(p.caption); }); });
     sc.wastage.photos.concat(sc.generalPhotos).forEach(function (p) { texts.push(p.caption); });

@@ -1,10 +1,15 @@
 /* Admin panel: edit shops, categories and settings; publish config.json to GitHub */
 (function () {
   var $ = function (s, r) { return (r || document).querySelector(s); };
-  var cfg = null, root = $("#root");
+  var cfg = null, loadedVersion = 0, root = $("#root");
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || SC.uid(); }
-  function pref(k, v) { try { if (v === undefined) return localStorage.getItem("scadm_" + k) || ""; localStorage.setItem("scadm_" + k, v); } catch (e) { return ""; } }
+  function pref(k, v) {
+    // the GitHub token is kept only for this browser session (sessionStorage), never on disk
+    var st = k === "token" ? sessionStorage : localStorage;
+    try { if (v === undefined) return st.getItem("scadm_" + k) || ""; st.setItem("scadm_" + k, v); } catch (e) { return ""; }
+  }
+  try { localStorage.removeItem("scadm_token"); } catch (e) {}
 
   /* ---- PIN gate ---- */
   function gate() {
@@ -56,6 +61,7 @@
       "<p class='muted'>Create it at github.com/settings/personal-access-tokens/new: repository access = only this repo, permission Contents = Read and write. It is stored only in this browser; use it only on your own device.</p>" +
       "<div class='actions'><button class='btn pink' id='publish'>Publish to GitHub</button><button class='btn light' id='download'>Download config.json</button></div><div id='status'></div></div>";
     root.innerHTML = h;
+    [["owner","g-owner"],["repo","g-repo"],["branch","g-branch"],["token","g-token"]].forEach(function (p) { var el = $("#" + p[1]); if (el) el.addEventListener("input", function () { pref(p[0], el.value); }); });
     bind();
   }
 
@@ -112,7 +118,13 @@
     function getSha() {
       return fetch(url + "?ref=" + encodeURIComponent(b) + "&_=" + Date.now(), { headers: hd, cache: "no-store" })
         .then(function (res) { return res.ok ? res.json() : (res.status === 404 ? {} : Promise.reject(new Error("GitHub " + res.status))); })
-        .then(function (cur) { return cur.sha || null; });
+        .then(function (cur) {
+          if (cur.content) {   // someone else published since this page loaded? then stop instead of overwriting
+            try { var rc = JSON.parse(decodeURIComponent(escape(atob(cur.content.replace(/\s/g, ""))))); if ((rc.version || 0) > loadedVersion) throw new Error("STALE"); }
+            catch (e) { if (e.message === "STALE") throw new Error("config.json was changed by someone else after you opened this page. Reload this page and make your changes again, so nothing is overwritten."); }
+          }
+          return cur.sha || null;
+        });
     }
     function put(attempt) {
       return getSha().then(function (sha) {
@@ -128,7 +140,7 @@
   }
 
   SC.loadConfigStrict().then(function (c) { c = SC.normCfg(c);
-    cfg = c; cfg.shops = cfg.shops || []; cfg.categories = cfg.categories || [];
+    cfg = c; loadedVersion = c.version || 0; cfg.shops = cfg.shops || []; cfg.categories = cfg.categories || [];
     if (sessionStorage.getItem("sc_adm") && cfg.adminPinHash) main(); else gate();
   }).catch(function () {
     document.body.innerHTML = "<div style='padding:24px;font-family:sans-serif'><h2>Cannot load the current settings</h2><p>Admin needs the live config.json to avoid publishing an outdated or empty list. Check your connection and reload.</p><button onclick='location.reload()'>Reload</button></div>";
