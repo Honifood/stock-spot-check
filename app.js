@@ -207,7 +207,7 @@
   }
   function calcText() {
     var r = calcResult();
-    if (r) return "Cost of sales &pound;" + SC.fmtNum(r.cost) + " &middot; COI " + SC.fmtNum(r.coi) + "% &middot; <b>GP " + SC.fmtNum(r.gp) + "%</b>" + (sc.gpManual ? "" : " &mdash; filled in above");
+    if (r) return "Cost of goods &pound;" + SC.fmtNum(r.cost) + " &middot; <b>COG " + SC.fmtNum(r.coi) + "%</b><br><span style='font-size:13px'>GP is the other way round: 100 &minus; COG " + SC.fmtNum(r.coi) + " = GP " + SC.fmtNum(r.gp) + "%" + (sc.gpManual ? "" : " (filled in above)") + "</span>";
     return "<b>To calculate GP you are missing:</b><ul style='margin:6px 0 0;padding-left:20px'><li>" + calcInputs().missing.join("</li><li>") + "</li></ul>";
   }
   function updateCalc() {
@@ -235,7 +235,7 @@
       "<label class='f'>Total closing stock value<div class='money'><span>&pound;</span><input type='text' inputmode='decimal' data-f='totalStock' value='" + esc(c.totalStock) + "'></div></label>" +
       "<label class='f'>Vitamojo gross sales<div class='money'><span>&pound;</span><input type='text' inputmode='decimal' data-f='sales' value='" + esc(c.sales) + "'></div></label></div>" +
       "<label class='f'>GP %<div class='money'><input type='text' inputmode='decimal' data-f='gp' value='" + esc(c.gp) + "' style='padding-left:12px'></div></label>" +
-      "<div class='gpbox'><b>How to calculate GP</b><br>1. Cost of sales = Opening stock + Purchases + Transfers in &minus; Transfers out &minus; Credit notes &minus; Closing stock<br>2. COI % = Cost of sales / Sales &times; 100<br>3. GP % = 100 &minus; COI %<br>Example: cost 30% &rarr; GP 70%</div>" +
+      "<div class='gpbox'><b>How to calculate GP</b><br>1. Cost of goods = Opening stock + Purchases + Transfers in &minus; Transfers out &minus; Credit notes &minus; Closing stock<br>2. COG % = Cost of goods / Sales &times; 100<br>3. GP % is the other way round: GP % = 100 &minus; COG %<br>Example: COG 30% &rarr; GP 70%</div>" +
       "<details class='calc'><summary>GP calculator (optional)</summary><p class='muted' style='margin:8px 0 0'><b>*</b> Required if you use the calculator. Sales and Closing stock are also taken from the fields above. Transfers in/out and Credit notes are optional (blank = 0).</p><div class='grid2' style='margin-top:10px'>" +
       ["opening:Opening stock *", "purchases:Purchases *", "tin:Transfers in", "tout:Transfers out", "credit:Credit notes", "closing:Closing stock *"].map(function (s) {
         var p = s.split(":"), ph = p[0] === "closing" && String(c.totalStock).trim() ? " placeholder='" + esc(c.totalStock) + " (from above)'" : (p[0] === "tin" || p[0] === "tout" || p[0] === "credit" ? " placeholder='0'" : "");
