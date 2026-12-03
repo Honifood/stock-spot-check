@@ -254,12 +254,13 @@
       text(s[0], s[3], sy + 17.5, 7, true, GREY);
       if (s[2]) fitDraw(s[2], s[3], sy + 21.5, sw, 8.5, false, INK, null, 6.5);
     });
-    // Fourth confirmation tick box (drawn with lines: the PDF font has no tick glyph)
-    var fx = M + sw + 10, fy = sy + 3;
-    col(BLUE, "draw"); doc.setLineWidth(0.4); doc.roundedRect(fx, fy, 6, 6, 0.8, 0.8, "S");
-    if (sc.fourthDone) { doc.setLineWidth(0.9); doc.line(fx + 1.3, fy + 3.2, fx + 2.6, fy + 4.6); doc.line(fx + 2.6, fy + 4.6, fx + 4.9, fy + 1.4); }
-    text("Stock count and figures updated in Fourth", fx + 9, fy + 4.4, 8.5, true, BLUE);
-    text(sc.fourthDone ? "Confirmed by the ops manager" : "Not confirmed", fx + 9, fy + 9, 7, false, GREY);
+    // confirmation tick boxes (drawn with lines: the PDF font has no tick glyph)
+    var fx = M + sw + 10;
+    [["Stock count and figures updated in Fourth", sc.fourthDone, sy + 2], ["Spot check shared with the store manager", sc.sharedMgr, sy + 12]].forEach(function (tk) {
+      col(BLUE, "draw"); doc.setLineWidth(0.4); doc.roundedRect(fx, tk[2], 6, 6, 0.8, 0.8, "S");
+      if (tk[1]) { doc.setLineWidth(0.9); doc.line(fx + 1.3, tk[2] + 3.2, fx + 2.6, tk[2] + 4.6); doc.line(fx + 2.6, tk[2] + 4.6, fx + 4.9, tk[2] + 1.4); }
+      text(tk[0], fx + 9, tk[2] + 4.3, 8.5, true, BLUE);
+    });
     y = sy + 24;
 
     /* ---------- photos ---------- */

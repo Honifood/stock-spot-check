@@ -53,7 +53,7 @@
       calc: { opening: "", purchases: "", tin: "", tout: "", credit: "", closing: "" }, gpNotes: "",
       categories: (cfg.categories || []).map(function (c) { return { id: SC.uid(), name: c.name, custom: false, lines: blankLines(c.lines || []), photos: [] }; }),
       wastage: { amount: "", notes: "", photos: [] }, generalPhotos: [],
-      actions: "", storeManager: "", sigOps: null, fourthDone: false
+      actions: "", storeManager: "", sigOps: null, fourthDone: false, sharedMgr: false
     };
   }
   function saveBanner(msg) { var b = $("#save-banner"); if (!b) return; if (msg) { b.textContent = msg; b.hidden = false; } else b.hidden = true; }
@@ -119,7 +119,7 @@
       "<p><b>Why 3 lines?</b> One item can be a one-off mistake. Three items give an honest sample of how accurate the stock is in that category, and show whether a problem is isolated or the whole count needs attention. Tap <b>+ Add line</b> to check more, and <b>+ Add category</b> if the shop has something not listed. A category you add yourself has <b>no minimum</b>: it can have just 1 or 2 items.</p>" +
       "<p><b>Does the shop not have a category?</b> Other brands, such as Honi Sushi, might not have every category. In that case tick <b>Not used in this shop</b> on that category and it is skipped. The general approach is still to check <b>every</b> category, so only switch one off when the shop genuinely does not have it.</p>" +
       "<h4>4. Photos, wastage and notes</h4><p>Add photos to any category, to wastage or to <i>Other photos</i> (add a short note to each if useful). Enter the weekly wastage value and notes. Photos are collected at the end of the PDF under the name of their category.</p>" +
-      "<h4>5. Actions and sign-off</h4><p>Write the actions agreed and sign with your finger (ops manager only). Then tick the box once the stock count and figures have been <b>updated in Fourth</b>.</p>" +
+      "<h4>5. Actions and sign-off</h4><p>Write the actions agreed and sign with your finger (ops manager only). Then tick the two boxes: the stock count and figures have been <b>updated in Fourth</b>, and the spot check has been <b>shared with the store manager</b>.</p>" +
       "<h4>6. Export</h4><p>Tap <b>Export PDF</b>. If anything required is missing, the app tells you what. Then <b>Share / save PDF</b> and send it. When you have the PDF safe, confirm to delete the spot check from the phone.</p>" +
       "</div></details>";
   }
@@ -267,7 +267,8 @@
     h += "<div class='sec'><span class='num'>3</span><h3>Actions and sign-off</h3><span class='rule'></span></div>";
     h += "<div class='card'><label class='f'>Actions<textarea data-f='actions' style='min-height:110px'>" + esc(c.actions) + "</textarea></label>" +
       "<div class='tag'>Ops manager signature</div><canvas class='sig' id='sig-ops'></canvas><button class='btn light small' data-clearsig='sigOps' style='margin:6px 0 14px'>Clear</button>" +
-      "<label class='chk' style='display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:15px;line-height:1.35'><input type='checkbox' data-f='fourthDone'" + (c.fourthDone ? " checked" : "") + " style='width:24px;height:24px;flex:none;margin:0'><span><b>The stock count and figures have been updated in Fourth</b></span></label></div>";
+      "<label class='chk' style='display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:15px;line-height:1.35;min-height:44px'><input type='checkbox' data-f='fourthDone'" + (c.fourthDone ? " checked" : "") + " style='width:26px;height:26px;flex:none;margin:0'><span><b>The stock count and figures have been updated in Fourth</b></span></label>" +
+      "<label class='chk' style='display:flex;gap:10px;align-items:flex-start;margin-top:8px;font-size:15px;line-height:1.35;min-height:44px'><input type='checkbox' data-f='sharedMgr'" + (c.sharedMgr ? " checked" : "") + " style='width:26px;height:26px;flex:none;margin:0'><span><b>This spot check has been shared with the store manager</b></span></label></div>";
 
     h += "<div class='sticky-bar'><span class='saved' id='saved'>Saved &#10003;</span><button class='btn light' id='btn-save' style='flex:1'>Save &amp; close</button><button class='btn pink' id='btn-export' style='flex:1.4'>Export PDF</button></div>";
     var root = $("#screen-form"); root.innerHTML = h;
@@ -311,7 +312,7 @@
     var root = $("#screen-form");
     root.addEventListener("input", function (e) {
       var t = e.target; t.classList.remove("invalid");
-      if (t.dataset.f === "fourthDone") { sc.fourthDone = !!t.checked; queueSave(); }
+      if (t.dataset.f === "fourthDone" || t.dataset.f === "sharedMgr") { sc[t.dataset.f] = !!t.checked; queueSave(); }
       else if (t.dataset.f) { sc[t.dataset.f] = t.value; if (t.dataset.f === "opsManager") { try { localStorage.setItem("sc_ops", t.value); } catch (er) {} } if (t.dataset.f === "cog") sc.gpManual = true; if (t.dataset.f === "sales" || t.dataset.f === "totalStock") updateCalc(); }
       else if (t.dataset.calc) { sc.calc[t.dataset.calc] = t.value; updateCalc(); }
       else if (t.dataset.w) { sc.wastage[t.dataset.w] = t.value; }
@@ -417,6 +418,7 @@
     if (nounit) w.push(nounit + " line(s) have quantities but no unit");
     if (!sc.sigOps) w.push("Ops manager signature is missing");
     if (!sc.fourthDone) w.push("Not ticked: figures updated in Fourth");
+    if (!sc.sharedMgr) w.push("Not ticked: spot check shared with the store manager");
     var texts = [sc.store, sc.opsManager, sc.storeManager, sc.period, sc.gpNotes, sc.actions, sc.wastage.notes, sc.wastage.amount];
     sc.categories.forEach(function (c) { texts.push(c.name); c.lines.forEach(function (l) { texts.push(l.name, l.system, l.counted); }); c.photos.forEach(function (p) { texts.push(p.caption); }); });
     sc.wastage.photos.concat(sc.generalPhotos).forEach(function (p) { texts.push(p.caption); });
