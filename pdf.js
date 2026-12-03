@@ -219,19 +219,20 @@
     y += 7.5; field("OPS MANAGER", sc.opsManager, M, 93); field("STORE MANAGER", sc.storeManager, M + 99, 87);
     y += 8;
 
-    section(1, "Stock value, Vitamojo sales and GP", 31);
+    section(1, "Stock value, Vitamojo sales and COG", 31);
     var y0 = y;
     box(M, y0, 52, 14, "TOTAL CLOSING STOCK VALUE", "£", sc.totalStock, "");
     box(M + 56, y0, 52, 14, "VITAMOJO GROSS SALES", "£", sc.sales, "");
-    box(M, y0 + 17, 108, 14, "GP %", "", sc.gp, "%");
+    var cogv = sc.cog; if (cogv === undefined) { var og = SC.num(sc.gp); cogv = og === null ? "" : SC.fmtNum(100 - og); }
+    box(M, y0 + 17, 108, 14, "COG %", "", cogv, "%");
     col(LPINK, "fill"); doc.roundedRect(M + 112, y0, CW - 112, 31, 2.6, 2.6, "F");
-    text("How to calculate GP", M + 116, y0 + 6, 9.5, true);
+    text("How to calculate COG (and GP)", M + 116, y0 + 6, 9.5, true);
     doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); col([30, 40, 80], "text");
     var gpl = doc.splitTextToSize("1. Cost of goods = Opening stock + Purchases + Transfers in - Transfers out - Credit notes - Closing stock", CW - 120)
       .concat(["2. COG % = Cost of goods / Sales x 100", "3. GP % is the other way round: GP % = 100 - COG %", "Example: COG 30% -> GP 70%"]);
     gpl.forEach(function (l, i) { doc.text(t(l), M + 116, y0 + 10.5 + i * 3.7); });
     y = y0 + 31 + 4;
-    ruled("GP DISCUSSED WITH THE TEAM (NOTES)", sc.gpNotes, 1);
+    ruled("COG / GP DISCUSSED WITH THE TEAM (NOTES)", sc.gpNotes, 1);
 
     section(2, "Line-by-line check: " + (cfg.mandatoryLines || 3) + " lines per category", HEAD + 3 * ROW);
     categories();

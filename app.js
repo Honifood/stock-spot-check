@@ -46,7 +46,7 @@
     var ops = ""; try { ops = localStorage.getItem("sc_ops") || ""; } catch (e) {}
     return {
       id: SC.uid(), createdAt: Date.now(), updatedAt: Date.now(), status: "draft",
-      store: "", opsManager: ops, date: today(), period: "", totalStock: "", sales: "", gp: "",
+      store: "", opsManager: ops, date: today(), period: "", totalStock: "", sales: "", cog: "",
       calc: { opening: "", purchases: "", tin: "", tout: "", credit: "", closing: "" }, gpNotes: "",
       categories: (cfg.categories || []).map(function (c) { return { id: SC.uid(), name: c.name, custom: false, lines: blankLines(c.lines || []), photos: [] }; }),
       wastage: { amount: "", notes: "", photos: [] }, generalPhotos: [],
@@ -110,7 +110,7 @@
     return "<details class='acc'><summary>&#10067; How to use it</summary><div class='acc-body howto'>" +
       "<h4>What this is</h4><p>The weekly Stock Spot Check for shop visits. Fill it in on your phone during the visit, then export a PDF. Everything is saved on this phone as you type, so you can leave and come back.</p>" +
       "<h4>1. Start</h4><p>Tap <b>+ New spot check</b>. Choose the shop (you can pick any shop, not only your own), then your name, the store manager, the date and the period. You can keep several spot checks open at once &mdash; they all appear on this screen.</p>" +
-      "<h4>2. Stock value, sales and GP</h4><p>The first boxes are for when you <b>already know the figures</b>: <b>Total closing stock value</b>, <b>Vitamojo gross sales</b> and <b>GP %</b>. If you do not know the GP, do not guess &mdash; open the <b>GP calculator</b> and fill in the boxes marked <b>*</b> (Opening stock, Purchases, Closing stock). Sales and, if you leave Closing stock empty, the closing stock value are taken from the boxes above. Transfers in/out and Credit notes are optional (leave blank if you have none). The GP % is filled in for you, and if something is missing the calculator tells you exactly what.</p>" +
+      "<h4>2. Stock value, sales and COG</h4><p>The first boxes are for when you <b>already know the figures</b>: <b>Total closing stock value</b>, <b>Vitamojo gross sales</b> and <b>COG %</b> (cost of goods as a percentage of sales). If you do not know the COG, do not guess &mdash; open the <b>COG calculator</b> and fill in the boxes marked <b>*</b> (Opening stock, Purchases, Closing stock). Sales and, if you leave Closing stock empty, the closing stock value are taken from the boxes above. Transfers in/out and Credit notes are optional (leave blank if you have none). The COG % is filled in for you, and if something is missing the calculator tells you exactly what. <b>GP is the other way round</b>: GP % = 100 &minus; COG %, so COG 30% means GP 70%. The calculator shows both.</p>" +
       "<h4>3. Line-by-line check</h4><p>Every category that is open in the shop needs <b>at least 3 lines</b>. For each line: type the item, choose the <b>unit</b>, then enter the <b>Staff input</b> (the number the shop staff entered in the system) and <b>Your count</b> (what you physically counted). The <b>Var.</b> (variance) is worked out for you: your count minus the staff input, red when you count less than the staff entered.</p>" +
       "<p><b>Units:</b> <b>kg</b> or <b>g</b> for weight and <b>each</b> for items counted one by one. 20 kg of rice: type <i>20</i> and choose <i>kg</i>. 3 bottles: type <i>3</i> and choose <i>each</i>. 1.3 kg: type <i>1.3</i> and choose <i>kg</i>, or type <i>1300</i> and choose <i>g</i>. The unit applies to both numbers, so use the same one for the staff input and your count.</p>" +
       "<p><b>Why 3 lines?</b> One item can be a one-off mistake. Three items give an honest sample of how accurate the stock is in that category, and show whether a problem is isolated or the whole count needs attention. Tap <b>+ Add line</b> to check more, and <b>+ Add category</b> if the shop has something not listed.</p>" +
@@ -207,15 +207,15 @@
   }
   function calcText() {
     var r = calcResult();
-    if (r) return "Cost of goods &pound;" + SC.fmtNum(r.cost) + " &middot; <b>COG " + SC.fmtNum(r.coi) + "%</b><br><span style='font-size:13px'>GP is the other way round: 100 &minus; COG " + SC.fmtNum(r.coi) + " = GP " + SC.fmtNum(r.gp) + "%" + (sc.gpManual ? "" : " (filled in above)") + "</span>";
-    return "<b>To calculate GP you are missing:</b><ul style='margin:6px 0 0;padding-left:20px'><li>" + calcInputs().missing.join("</li><li>") + "</li></ul>";
+    if (r) return "Cost of goods &pound;" + SC.fmtNum(r.cost) + " &middot; <b>COG " + SC.fmtNum(r.coi) + "%</b><br><span style='font-size:13px'>GP is the other way round: 100 &minus; COG " + SC.fmtNum(r.coi) + " = GP " + SC.fmtNum(r.gp) + "%" + (sc.gpManual ? "" : "; COG % filled in above") + "</span>";
+    return "<b>To calculate COG you are missing:</b><ul style='margin:6px 0 0;padding-left:20px'><li>" + calcInputs().missing.join("</li><li>") + "</li></ul>";
   }
   function updateCalc() {
     var out = $("#calc-out"); if (out) out.innerHTML = calcText();
     var ci = $("[data-calc=closing]"); if (ci) ci.placeholder = String(sc.totalStock).trim() ? sc.totalStock + " (from above)" : "";
     var r = calcResult();
     if (r && !sc.gpManual) {
-      sc.gp = SC.fmtNum(r.gp); var gi = $("[data-f=gp]"); if (gi) gi.value = sc.gp;
+      sc.cog = SC.fmtNum(r.coi); var gi = $("[data-f=cog]"); if (gi) gi.value = sc.cog;
     }
   }
 
@@ -230,18 +230,18 @@
       "<div class='grid2'><label class='f'>Date<input type='date' data-f='date' data-req='1' value='" + esc(c.date) + "'></label>" +
       "<label class='f'>Period<input type='text' data-f='period' maxlength='20' value='" + esc(c.period) + "' placeholder='e.g. Wk 47'></label></div></div>";
 
-    h += "<div class='sec'><span class='num'>1</span><h3>Stock value, Vitamojo sales and GP</h3><span class='rule'></span></div>";
-    h += "<div class='card'><p class='muted' style='margin:0 0 10px'>Already know these figures? Type them here. If you do not know the GP %, use the <b>GP calculator</b> below.</p><div class='grid2' style='align-items:end'>" +
+    h += "<div class='sec'><span class='num'>1</span><h3>Stock value, Vitamojo sales and COG</h3><span class='rule'></span></div>";
+    h += "<div class='card'><p class='muted' style='margin:0 0 10px'>Already know these figures? Type them here. If you do not know the COG %, use the <b>COG calculator</b> below.</p><div class='grid2' style='align-items:end'>" +
       "<label class='f'>Total closing stock value<div class='money'><span>&pound;</span><input type='text' inputmode='decimal' data-f='totalStock' value='" + esc(c.totalStock) + "'></div></label>" +
       "<label class='f'>Vitamojo gross sales<div class='money'><span>&pound;</span><input type='text' inputmode='decimal' data-f='sales' value='" + esc(c.sales) + "'></div></label></div>" +
-      "<label class='f'>GP %<div class='money'><input type='text' inputmode='decimal' data-f='gp' value='" + esc(c.gp) + "' style='padding-left:12px'></div></label>" +
-      "<div class='gpbox'><b>How to calculate GP</b><br>1. Cost of goods = Opening stock + Purchases + Transfers in &minus; Transfers out &minus; Credit notes &minus; Closing stock<br>2. COG % = Cost of goods / Sales &times; 100<br>3. GP % is the other way round: GP % = 100 &minus; COG %<br>Example: COG 30% &rarr; GP 70%</div>" +
-      "<details class='calc'><summary>GP calculator (optional)</summary><p class='muted' style='margin:8px 0 0'><b>*</b> Required if you use the calculator. Sales and Closing stock are also taken from the fields above. Transfers in/out and Credit notes are optional (blank = 0).</p><div class='grid2' style='margin-top:10px'>" +
+      "<label class='f'>COG %<div class='money'><input type='text' inputmode='decimal' data-f='cog' value='" + esc(c.cog) + "' style='padding-left:12px'></div></label>" +
+      "<div class='gpbox'><b>How to calculate COG (and GP)</b><br>1. Cost of goods = Opening stock + Purchases + Transfers in &minus; Transfers out &minus; Credit notes &minus; Closing stock<br>2. COG % = Cost of goods / Sales &times; 100<br>3. GP % is the other way round: GP % = 100 &minus; COG %<br>Example: COG 30% &rarr; GP 70%</div>" +
+      "<details class='calc'><summary>COG calculator (optional)</summary><p class='muted' style='margin:8px 0 0'><b>*</b> Required if you use the calculator. Sales and Closing stock are also taken from the fields above. Transfers in/out and Credit notes are optional (blank = 0).</p><div class='grid2' style='margin-top:10px'>" +
       ["opening:Opening stock *", "purchases:Purchases *", "tin:Transfers in", "tout:Transfers out", "credit:Credit notes", "closing:Closing stock *"].map(function (s) {
         var p = s.split(":"), ph = p[0] === "closing" && String(c.totalStock).trim() ? " placeholder='" + esc(c.totalStock) + " (from above)'" : (p[0] === "tin" || p[0] === "tout" || p[0] === "credit" ? " placeholder='0'" : "");
         return "<label class='f'>" + p[1] + " &pound;<input type='text' inputmode='decimal' data-calc='" + p[0] + "' value='" + esc(c.calc[p[0]]) + "'" + ph + "></label>";
-      }).join("") + "</div><div id='calc-out' class='muted' style='margin:10px 0'>" + calcText() + "</div><button class='btn light small' id='btn-usegp'>Recalculate &amp; fill GP %</button></details>" +
-      "<label class='f'>GP discussed with the team (notes)<textarea data-f='gpNotes'>" + esc(c.gpNotes) + "</textarea></label></div>";
+      }).join("") + "</div><div id='calc-out' class='muted' style='margin:10px 0'>" + calcText() + "</div><button class='btn light small' id='btn-usegp'>Recalculate &amp; fill COG %</button></details>" +
+      "<label class='f'>COG / GP discussed with the team (notes)<textarea data-f='gpNotes'>" + esc(c.gpNotes) + "</textarea></label></div>";
 
     h += "<div class='sec'><span class='num'>2</span><h3>Line-by-line check: " + (cfg.mandatoryLines || 3) + " lines per category</h3><span class='rule'></span></div>";
     c.categories.forEach(function (cat, ci) {
@@ -306,7 +306,7 @@
     var root = $("#screen-form");
     root.addEventListener("input", function (e) {
       var t = e.target; t.classList.remove("invalid");
-      if (t.dataset.f) { sc[t.dataset.f] = t.value; if (t.dataset.f === "opsManager") { try { localStorage.setItem("sc_ops", t.value); } catch (er) {} } if (t.dataset.f === "gp") sc.gpManual = true; if (t.dataset.f === "sales" || t.dataset.f === "totalStock") updateCalc(); }
+      if (t.dataset.f) { sc[t.dataset.f] = t.value; if (t.dataset.f === "opsManager") { try { localStorage.setItem("sc_ops", t.value); } catch (er) {} } if (t.dataset.f === "cog") sc.gpManual = true; if (t.dataset.f === "sales" || t.dataset.f === "totalStock") updateCalc(); }
       else if (t.dataset.calc) { sc.calc[t.dataset.calc] = t.value; updateCalc(); }
       else if (t.dataset.w) { sc.wastage[t.dataset.w] = t.value; }
       else if (t.dataset.k) {
@@ -364,7 +364,7 @@
         });
       } else if (t.id === "btn-usegp") {
         var r = calcResult(); if (!r) { toast("Fill the calculator first"); return; }
-        sc.gpManual = false; updateCalc(); queueSave(); toast("GP % updated");
+        sc.gpManual = false; updateCalc(); queueSave(); toast("COG % updated");
       } else if (t.id === "btn-save") { clearTimeout(saveTimer); persist().then(function () { sc = null; renderHome(); }); }
       else if (t.id === "btn-export") exportPdf();
     });
@@ -374,6 +374,7 @@
     // old drafts: pad lines up to the current "mandatory lines" setting
     var need = cfg.mandatoryLines || 3;
     sc.categories.forEach(function (cat) { while (cat.lines.length < need) cat.lines.push({ id: SC.uid(), name: "", unit: "", system: "", counted: "" }); });
+    if (sc.cog === undefined) { var og = SC.num(sc.gp); sc.cog = og === null ? "" : SC.fmtNum(100 - og); }   // old drafts stored GP %
     show("form"); renderForm();   // show first: canvases need a real size to measure
   }
 
@@ -401,7 +402,7 @@
     var w = [];
     if (!String(sc.totalStock).trim()) w.push("Total closing stock value is empty");
     if (!String(sc.sales).trim()) w.push("Vitamojo gross sales is empty");
-    if (!String(sc.gp).trim()) w.push("GP % is empty");
+    if (!String(sc.cog).trim()) w.push("COG % is empty");
     var nounit = 0; sc.categories.forEach(function (c) { if (!c.na) c.lines.forEach(function (l) { if (!l.unit && (String(l.system).trim() || String(l.counted).trim())) nounit++; }); });
     if (nounit) w.push(nounit + " line(s) have quantities but no unit");
     if (!sc.sigOps) w.push("Ops manager signature is missing");
