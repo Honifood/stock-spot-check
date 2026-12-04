@@ -113,7 +113,7 @@ input::placeholder, textarea::placeholder { font-size: 13px; }
 
 .na { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 2px 0 10px; color: var(--blue); }
 .na input { width: 20px; height: 20px; }
-.logo-img { height: 22px; width: auto; display: block; }
+.logo-img { height: 30px; width: auto; display: block; }
 
 .acc { background: #fff; border: 1.5px solid var(--line); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
 .acc > summary { list-style: none; cursor: pointer; padding: 14px 16px; font-weight: 800; color: var(--blue); font-size: 16px; display: flex; align-items: center; gap: 8px; }
