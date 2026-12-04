@@ -1,6 +1,6 @@
 {
-  "name": "Honi Poke Stock Spot Check",
-  "short_name": "Spot Check",
+  "name": "HP Spot Check",
+  "short_name": "HP Spot Check",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
